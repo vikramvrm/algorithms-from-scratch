@@ -2,143 +2,168 @@
 
 [← back to all algorithms](../README.md) · code: [logistic_regression.ipynb](logistic_regression.ipynb)
 
-Logistic regression is the first one I did. Before writing any code I derived the gradient by hand, because I wanted to see where the update rule actually comes from. These are my notes from that.
+Logistic regression is the first one I did. Before writing any code I derived the gradient descent update by hand, in matrix form, so I could see exactly where every line of the code comes from. This is that derivation.
 
-## The setup
+## The data
 
-We have $n$ points. Each one has features $x \in \mathbb{R}^d$ and a label $y$ that is either 0 or 1. What I want from the model is a probability: how likely is it that this point is class 1?
-
-## The model
-
-Start the same way as linear regression, with a weighted sum of the features:
+Say the dataset has $m$ rows (data points) and $n$ columns (features), plus a label $y$ for each row that is either 0 or 1:
 
 $$
-z = w^\top x + b
+\begin{array}{cccc|c}
+x_{11} & x_{12} & \cdots & x_{1n} & y_1 \\
+x_{21} & x_{22} & \cdots & x_{2n} & y_2 \\
+\vdots & \vdots &        & \vdots & \vdots \\
+x_{m1} & x_{m2} & \cdots & x_{mn} & y_m
+\end{array}
 $$
 
-The problem is that $z$ can be any number, and a probability has to be between 0 and 1. So I pass it through the sigmoid, which squashes everything into that range:
+## Predicting every row
+
+For each row, the prediction is a weighted sum of its features, passed through the sigmoid $\sigma(z) = \dfrac{1}{1 + e^{-z}}$ so it becomes a probability between 0 and 1. Writing it out for all $m$ rows:
 
 $$
-\sigma(z) = \frac{1}{1 + e^{-z}}
+\hat{Y} =
+\begin{bmatrix} \hat{y}_1 \\ \hat{y}_2 \\ \vdots \\ \hat{y}_m \end{bmatrix}
+=
+\begin{bmatrix}
+\sigma(w_0 + w_1 x_{11} + w_2 x_{12} + \cdots + w_n x_{1n}) \\
+\sigma(w_0 + w_1 x_{21} + w_2 x_{22} + \cdots + w_n x_{2n}) \\
+\vdots \\
+\sigma(w_0 + w_1 x_{m1} + w_2 x_{m2} + \cdots + w_n x_{mn})
+\end{bmatrix}
 $$
 
-and the prediction becomes
+The sigmoid is applied to every row the same way, so I can take it outside:
 
 $$
-\hat{y} = P(y = 1 \mid x) = \sigma(w^\top x + b)
+\hat{Y} = \sigma
+\begin{bmatrix}
+w_0 + w_1 x_{11} + w_2 x_{12} + \cdots + w_n x_{1n} \\
+w_0 + w_1 x_{21} + w_2 x_{22} + \cdots + w_n x_{2n} \\
+\vdots \\
+w_0 + w_1 x_{m1} + w_2 x_{m2} + \cdots + w_n x_{mn}
+\end{bmatrix}
 $$
 
-## Where the loss comes from
-
-This was the part I liked most. You don't just pick a loss function out of nowhere; it falls out of probability.
-
-Think of each label as a coin flip that lands on 1 with probability $\hat{y}$. You can write the probability of seeing a label $y$ in one line:
+Now the trick: every row has a $w_0$ with nothing multiplied to it. If I add a column of 1s at the start of the data, then $w_0$ gets multiplied by 1 and fits the same pattern as the other weights. The whole thing becomes a matrix times a vector:
 
 $$
-P(y \mid x) = \hat{y}^{\,y} \, (1 - \hat{y})^{\,1 - y}
+\hat{Y} = \sigma \left(
+\begin{bmatrix}
+1 & x_{11} & x_{12} & \cdots & x_{1n} \\
+1 & x_{21} & x_{22} & \cdots & x_{2n} \\
+\vdots & \vdots & \vdots & & \vdots \\
+1 & x_{m1} & x_{m2} & \cdots & x_{mn}
+\end{bmatrix}
+\begin{bmatrix} w_0 \\ w_1 \\ \vdots \\ w_n \end{bmatrix}
+\right)
 $$
 
-(Plug in $y = 1$ and you get $\hat{y}$; plug in $y = 0$ and you get $1 - \hat{y}$.)
-
-The points are independent, so the probability of the whole dataset is the product over all of them. That's the likelihood:
+So, with $X$ being the data with the column of 1s, shape $(m, n+1)$, and $W$ the weights, shape $(n+1, 1)$:
 
 $$
-L(w, b) = \prod_{i=1}^{n} \hat{y}_i^{\,y_i} \, (1 - \hat{y}_i)^{\,1 - y_i}
+\boxed{\hat{Y} = \sigma(XW)}
 $$
 
-Good weights are the ones that make the labels we actually saw as likely as possible, so we want to maximise this.
+## The loss
 
-Products are a pain to differentiate, so take the log. The log doesn't move the maximum, and it turns the product into a sum:
-
-$$
-\log L = \sum_{i=1}^{n} \Big[ y_i \log \hat{y}_i + (1 - y_i) \log (1 - \hat{y}_i) \Big]
-$$
-
-Flip the sign so we can minimise instead, average over the points, and you get log loss (binary cross-entropy):
+For logistic regression the loss is log loss (binary cross-entropy):
 
 $$
-J(w, b) = -\frac{1}{n} \sum_{i=1}^{n} \Big[ y_i \log \hat{y}_i + (1 - y_i) \log (1 - \hat{y}_i) \Big]
+L = -\frac{1}{m} \sum_{i=1}^{m} \Big[ y_i \log(\hat{y}_i) + (1 - y_i) \log(1 - \hat{y}_i) \Big]
 $$
 
-Side note: you could use mean squared error here, but with the sigmoid in the middle it becomes non-convex and gradient descent can get stuck. Log loss is convex, so there's only one minimum to find.
-
-## Working out the gradient
-
-One thing makes this much easier. The derivative of the sigmoid can be written in terms of the sigmoid itself:
+The sum $\sum y_i \log(\hat{y}_i)$ is just a row of $y$'s multiplied by a column of $\log \hat{y}$'s:
 
 $$
-\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \sigma(z)\,\big(1 - \sigma(z)\big)
+\sum_{i=1}^{m} y_i \log(\hat{y}_i) =
+\begin{bmatrix} y_1 & y_2 & \cdots & y_m \end{bmatrix}
+\log
+\begin{bmatrix} \hat{y}_1 \\ \hat{y}_2 \\ \vdots \\ \hat{y}_m \end{bmatrix}
+= Y \log \hat{Y} = Y \log\big(\sigma(XW)\big)
 $$
 
-Now take the loss for a single point, $\ell = -\big[y \log \hat{y} + (1 - y)\log(1 - \hat{y})\big]$, and apply the chain rule one piece at a time:
+The second part works the same way, so the whole loss in matrix form is:
 
 $$
-\frac{\partial \ell}{\partial \hat{y}} = -\left( \frac{y}{\hat{y}} - \frac{1 - y}{1 - \hat{y}} \right) = -\frac{y - \hat{y}}{\hat{y}(1 - \hat{y})}
+\boxed{L = -\frac{1}{m} \Big[ Y \log\big(\sigma(XW)\big) + (1 - Y) \log\big(1 - \sigma(XW)\big) \Big]}
 $$
 
-$$
-\frac{\partial \hat{y}}{\partial z} = \hat{y}(1 - \hat{y}), \qquad \frac{\partial z}{\partial w_j} = x_j
-$$
+(Why this loss and not mean squared error? It comes from maximum likelihood, and with the sigmoid it stays convex, so gradient descent can't get stuck in a bad local minimum.)
 
-When you multiply these together, the $\hat{y}(1 - \hat{y})$ cancels out, and you're left with something really simple:
+## The derivative
 
-$$
-\frac{\partial \ell}{\partial w_j} = -(y - \hat{y})\, x_j
-$$
-
-It's just the error times the input. Averaged over all the points:
+The one fact I need is the derivative of the sigmoid, which can be written using the sigmoid itself:
 
 $$
-\frac{\partial J}{\partial w_j} = -\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)\, x_{ij}
+\sigma'(z) = \sigma(z)\big(1 - \sigma(z)\big) \quad\Rightarrow\quad \frac{\partial \hat{Y}}{\partial W} = \hat{Y}(1 - \hat{Y})\, X
 $$
 
-## Doing it for all points at once
-
-To avoid handling the bias separately, I add a column of 1s to the left of $X$ and treat the bias as weight $w_0$. Then $z = Xw$ for every point in one go, and the gradient is a single matrix product:
+Differentiating each part of the loss with the chain rule (the derivative of $\log u$ is $\frac{1}{u}$):
 
 $$
-\nabla J = -\frac{1}{n} X^\top (y - \hat{y}), \qquad \hat{y} = \sigma(Xw)
+\frac{\partial L}{\partial W} = -\frac{1}{m} \left[ Y \cdot \frac{1}{\hat{Y}} \cdot \hat{Y}(1 - \hat{Y}) \;+\; (1 - Y) \cdot \frac{1}{1 - \hat{Y}} \cdot \big(-\hat{Y}(1 - \hat{Y})\big) \right] X
 $$
+
+In the first part the $\hat{Y}$ cancels, and in the second part the $(1 - \hat{Y})$ cancels:
+
+$$
+\frac{\partial L}{\partial W} = -\frac{1}{m} \Big( Y(1 - \hat{Y}) - (1 - Y)\hat{Y} \Big) X
+$$
+
+Expanding the bracket, $Y - Y\hat{Y} - \hat{Y} + Y\hat{Y}$, the $Y\hat{Y}$ terms cancel and only $Y - \hat{Y}$ is left:
+
+$$
+\boxed{\frac{\partial L}{\partial W} = -\frac{1}{m} (Y - \hat{Y})\, X}
+$$
+
+I like how clean this ends up: the error times the input.
 
 ## The update rule
 
-There's no closed-form answer like the normal equation in linear regression, so we take small steps downhill with a learning rate $\eta$:
+Gradient descent moves the weights against the gradient, with learning rate $\eta$. The two minus signs make a plus:
 
 $$
-w \leftarrow w - \eta \, \nabla J = w + \frac{\eta}{n} X^\top (y - \hat{y})
+\boxed{W = W + \eta \, \frac{1}{m} (Y - \hat{Y})\, X}
 $$
 
-and repeat until the weights stop changing much.
+Checking the shapes:
+
+| Term | Shape |
+|---|---|
+| $W$ | $(n+1, 1)$ |
+| $Y - \hat{Y}$ | $(1, m)$, as a row |
+| $X$ | $(m, n+1)$ |
+
+$(Y - \hat{Y})X$ is $(1, m) \times (m, n+1) = (1, n+1)$: one number per weight, the same numbers as $W$ just laid out as a row. Written strictly as a column it's $X^\top (Y - \hat{Y})$. In NumPy, 1-D arrays don't have a row or column direction, so the code doesn't need the transpose.
 
 ## The code
 
-This is the from-scratch version. Every line comes from something above:
+Every line comes from the derivation above:
 
 ```python
 def gd(X, y):
-    X = np.insert(X, 0, 1, axis=1)            # column of 1s for the bias
-    weights = np.zeros(X.shape[1])
-    learning_rate = 0.5
+    X = np.insert(X, 0, 1, axis=1)            # add the column of 1s for w0
+    weights = np.zeros(X.shape[1])            # W, one weight per column (n+1)
+    learning_rate = 0.5                       # η
 
     for i in range(2500):
-        y_hat = sigmoid(np.dot(X, weights))   # ŷ = σ(Xw)
+        y_hat = sigmoid(np.dot(X, weights))   # Ŷ = σ(XW)
         weights = weights + learning_rate * (np.dot((y - y_hat), X) / X.shape[0])
-        #                                     (η/n) · Xᵀ(y − ŷ)
+        #         W     =  W   +     η      *   (Y − Ŷ) X           / m
 
-    return weights[1:], weights[0]            # coefficients, intercept
+    return weights[1:], weights[0]            # w1..wn, and w0 (the intercept)
 ```
-
-`np.dot(y - y_hat, X)` is the $X^\top (y - \hat{y})$ part: for each feature, it adds up error × input over all the points.
 
 ## Drawing the decision boundary
 
-The model says class 1 when $\hat{y} \ge 0.5$, which is exactly when $z \ge 0$. With two features, the boundary is the line where $z = 0$:
+The model says class 1 when $\hat{y} \ge 0.5$, which happens exactly when $w_0 + w_1 x_1 + w_2 x_2 \ge 0$. So with two features, the boundary is the line where that sum is 0:
 
 $$
-w_1 x_1 + w_2 x_2 + b = 0 \quad \Longrightarrow \quad x_2 = -\frac{w_1}{w_2}\, x_1 - \frac{b}{w_2}
+w_0 + w_1 x_1 + w_2 x_2 = 0 \quad \Longrightarrow \quad x_2 = -\frac{w_1}{w_2}\, x_1 - \frac{w_0}{w_2}
 $$
 
-That's where the slope `m = -(w1/w2)` and intercept `-(b/w2)` in the plotting code come from.
+That's where the slope `m = -(w1/w2)` and intercept `-(w0/w2)` in the plotting code come from.
 
 ## Result
 
@@ -148,4 +173,4 @@ Both lines separate the two classes, but they don't line up exactly. That bugged
 
 My data is almost perfectly separable. In that case the loss keeps getting smaller as the weights get bigger, so the minimum is way out at huge weights and the loss is nearly flat around it. Lots of different lines through the gap have almost the same loss. On top of that, scikit-learn (with `penalty=None`) hit its iteration limit and gave a convergence warning, and my version just stopped after 2500 steps. So they each stopped at a different spot.
 
-If you add L2 regularisation (`penalty='l2'` in scikit-learn, or a $\lambda w$ term in the gradient), large weights get penalised, there's one clear minimum, and with the same regularisation in both, the lines should match. That's something I want to try next.
+If you add L2 regularisation (`penalty='l2'` in scikit-learn, or a $\lambda W$ term in the gradient), large weights get penalised, there's one clear minimum, and with the same regularisation in both, the lines should match. That's something I want to try next.
