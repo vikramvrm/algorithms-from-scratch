@@ -1,28 +1,25 @@
-# Algorithms from Scratch
+# algorithms from scratch
 
-Machine learning algorithms built from first principles with NumPy, without `fit()` doing the work.
+I got tired of calling `model.fit()` without really knowing what happens inside it, so I started writing the algorithms myself.
 
-For each algorithm I:
+The way I do it: I work out the math on paper first (the model, the loss, the gradient), then write the code in plain NumPy straight from that derivation. At the end I run scikit-learn on the same data to check that my version gets the same result, or to figure out why it doesn't.
 
-1. **Derive the math by hand:** the model, the loss function and its gradient.
-2. **Implement it from scratch** with NumPy, line by line from the derivation.
-3. **Compare it with scikit-learn** on the same data to check the result.
+Each algorithm has its own folder with the notebook and a README where I write down the derivation.
 
-The aim is to understand *why* each algorithm works, not only how to call it.
+## what's here so far
 
-## Algorithms
-
-Each algorithm has its own folder with a notebook and a README covering the full derivation and results.
-
-| Algorithm | Topics |
+| Algorithm | What it covers |
 |---|---|
 | [Logistic Regression](logistic_regression/) | sigmoid, maximum likelihood, log loss, gradient descent |
 
-More algorithms will be added over time.
+I'll keep adding more as I go.
 
-## Running the notebooks
+## running it
+
+You need NumPy, scikit-learn, Matplotlib and Jupyter:
 
 ```bash
 pip install numpy scikit-learn matplotlib jupyter
-jupyter notebook
 ```
+
+Then open any notebook and run the cells from top to bottom.
